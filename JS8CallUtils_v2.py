@@ -70,11 +70,6 @@ class SettingsPage(ttk.Frame):
         if yesno=='No':
             autoOnAtStart=0
       
-#        print('Auto On Start Option '+self.autodefaultcombo.get())
-#        val = self.autoonstartcombo.get()
-#        autoOption = 0
-#        if val=='Auto TX Grid':
-#            autoOption=1
  
         print('Default Auto Option '+self.autodefaultcombo.get())
         val = self.autodefaultcombo.get()
@@ -84,7 +79,6 @@ class SettingsPage(ttk.Frame):
         if val=='Auto TX Grid to APRSIS and Update JS8Call Grid':
             autoOption=2
       
-#      self.autodefaultcombo['values']= ("Auto update JS8Call Grid", "Auto TX Grid to APRSIS")
         print('Debug '+self.showdebugcombo.get())
         yesno = self.showdebugcombo.get()
         debug = 0
@@ -112,9 +106,6 @@ class SettingsPage(ttk.Frame):
         controller.refreshSettings()
         
         return 1
-    
-    def addY(self, y):
-        return y+0.065
     
     def comchange(self,event):
         if self.gpstypecombo.get()=="com port":
@@ -250,7 +241,6 @@ class SettingsPage(ttk.Frame):
         
         
         self.autoonstartcombo = ttk.Combobox(self, state='readonly')
-        #self.gpstypecombo.bind('<<ComboboxSelected>>', self.comboChange)    
         self.autoonstartcombo['values']= ("No", "Yes")
         self.autoonstartcombo.current(controller.autoatstart) #set the selected item
         self.autoonstartcombo.grid(row=7, column=1, sticky='ew', pady=4)
@@ -261,8 +251,6 @@ class SettingsPage(ttk.Frame):
         autodefaultLabel.grid(row=8, column=0, sticky='e', padx=(0, 10), pady=4)
         
         self.autodefaultcombo = ttk.Combobox(self, state='readonly')
-        #self.gpstypecombo.bind('<<ComboboxSelected>>', self.comboChange)    
-       # self.autodefaultcombo['values']= ("Auto Set Grid", "Auto TX Grid")
         self.autodefaultcombo['values']= ("Auto update JS8Call Grid", "Auto TX Grid to APRSIS", "Auto TX Grid to APRSIS and Update JS8Call Grid")
  
         self.autodefaultcombo.current(controller.autooption) #set the selected item
@@ -274,7 +262,6 @@ class SettingsPage(ttk.Frame):
         showdebugLabel.grid(row=9, column=0, sticky='e', padx=(0, 10), pady=4)
         
         self.showdebugcombo = ttk.Combobox(self, state='readonly')
-        #self.gpstypecombo.bind('<<ComboboxSelected>>', self.comboChange)    
         self.showdebugcombo['values']= ("No", "Yes")
         self.showdebugcombo.current(controller.showoutput) #set the selected item
         self.showdebugcombo.grid(row=9, column=1, sticky='ew', pady=4)
@@ -334,15 +321,9 @@ class GPSPage(ttk.Frame):
         if mh!= "No Fix" and mh!='JJ00aa00':
                 self.setJS8CallGridButton.configure(state='normal')
                 self.sendJS8CallALLCALLButton.configure(state='normal')
-                #self.latlonButton.configure(state='normal')
-                #self.ngrStr.set(ngr)
         else:
                 self.setJS8CallGridButton.configure(state='disabled')
                 self.sendJS8CallALLCALLButton.configure(state='disabled')
-                #self.latlonButton.configure(state='normal')
-#                self.ngrStr.set('No Fix')
-#                self.var1.set('No Fix')
-#                self.latlonvar.set('No Fix')
 class MessagePage(ttk.Frame):
     def createMessageString(self):
         messageString=""
@@ -358,10 +339,10 @@ class MessagePage(ttk.Frame):
         
         if self.tocall.get()=="":
             if mode!="SOTA":
-                return "Error, no email address is set"
+                return "Error, no address, phone number or callsign is set"
         
         if mode=="SOTA":
-            if self.sotafreq.get()=="" or self.sotaMode.get()=="" or self.sotaref.get()=="" or self.sotaNote=="":
+            if self.sotafreq.get()=="" or self.sotaMode.get()=="" or self.sotaref.get()=="" or self.sotaNote.get()=="":
                 return "Error, please enter a value in all the SOTA Fields."
         else:
             text=self.st.get('1.0', 'end-1c')  # Get all text in widget.
@@ -410,6 +391,7 @@ class MessagePage(ttk.Frame):
         messageString=self.createMessageString()
         
         if messageString.startswith("Error"):
+            self.controller.showMessage(js8callAPIsupport.MSG_ERROR, messageString)
             return
         
         self.controller.sendMessage(messageType, messageString, "Message sent to JS8Call. It will now transmit the message.")
@@ -454,9 +436,7 @@ class MessagePage(ttk.Frame):
             
             self.st.configure(state='normal', foreground=TEXT_COLOUR, background=FIELD_COLOUR)
             self.st.delete('1.0', END)
-    def addy(self,y):
-        y=y+0.08
-        return y
+
     def __init__(self, parent, controller):
         ttk.Frame.__init__(self, parent, padding=16)
         
@@ -614,10 +594,8 @@ class App(Tk):
         if gpsText!=None:
             if gpsText=='None':
                 gpsText="No Fix"
-                    #print("Got Grid "+gpsText)
             if ngr!=None:
                 None
-                #print("Got NGR "+ngr)
             
             latlon=''
         
@@ -641,23 +619,6 @@ class App(Tk):
             
             return gpsText
 
-#            if gpsText!= "No Fix" and gpsText!='JJ00aa00':
-#                self.setJS8CallGridButton.configure(state='normal')
-#                self.sendJS8CallALLCALLButton.configure(state='normal')
-#                self.latlonButton.configure(state='normal')
-                #self.ngrStr.set(ngr)
-#            else:
-#                self.setJS8CallGridButton.configure(state='disabled')
-#                self.sendJS8CallALLCALLButton.configure(state='disabled')
-#                self.latlonButton.configure(state='normal')
-#                self.ngrStr.set('No Fix')
-#                self.var1.set('No Fix')
-#                self.latlonvar.set('No Fix')
-            
-            #if gpsText=='JJ00aa00':
-                #self.ngrStr.set('No Fix')
-    
-   
     def show_frame(self, context):
         self.notebook.select(self.frames[context])
 
@@ -691,8 +652,6 @@ class App(Tk):
         if self.gpsl!=None:
             print('Shutting down GPS Listener')
             self.shutdownGPS()
-            #self.gpsl.setReadGPS(False)
-            #self.gpsl.join()
             
         print('Exiting. Thanks for using JS8CallUtils By M0IAX')
         self.destroy()  
@@ -735,31 +694,13 @@ class App(Tk):
                     "Auto TX Grid to APRSIS and Update JS8Call Grid": [setGrid, txGrid]}[self.autocombo.get()]
         # nobody may be watching, so print errors instead of opening a popup
         self.sendInBackground(messages, onError=print)
-    #def update_status_timer(self):
-    #    self.mainWindow.after(10000, self.update_status_timer)
 
     def initTimer(self):
             self.timer=self.MAX_TIMER
     def autocomboChange(self, event):
         return ''
-    def comboChange(self, event):
-        mode = self.combo.get()
-        print("mode is "+mode+"<<")
-        if mode=="APRS":
-            self.callLbl.config(text='Enter Callsign (including SSID)')
-        elif mode=="Email":
-            self.callLbl.config(text='Enter Email Address to send to')
-        elif mode=="SMS":
-            self.callLbl.config(text='Enter cell phone number')
-        elif mode=="SOTA Spot":
-            self.callLbl.config(text='Will be sent to APRS2SOTA')
     def cb(self):
         None
-        #if self.autoGridToJS8Call.get()==0:
-        #    self.autoGridToJS8Call.set(1)
-        #else:
-        #    self.autoGridToJS8Call.set(0)
-        #    self.timerStr.set("Timer Not Active")
     def shutdownGPS(self):
         if self.gpsl!=None:
             print('Shutting down GPS Listener')
@@ -858,7 +799,6 @@ class App(Tk):
         self.autoatstart = int(self.settingValues.getAppSettingValue('autoonatstart'))
         self.autooption = int(self.settingValues.getAppSettingValue('autoselectedoption'))
 
-        #self.autocombo.set(self.autooption)
         
         self.MAX_TIMER=self.timeinmins*60    
     
@@ -952,10 +892,6 @@ class App(Tk):
         self.minsize(520, 0)
         
         self.update_timer()
-        #self.update_status_timer()
-        
-        self.update_timer()
-        #self.update_status_timer()
         
     
 try:

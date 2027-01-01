@@ -14,6 +14,12 @@ JS8Call was created by Jordan, KN4CRD: http://js8call.com
 ## What is different in this version
 
 - Restyled user interface: tabs for GPS, APRS Message and Settings, aligned layout and higher contrast.
+- Bug fixes:
+  - The window no longer freezes when JS8Call does not answer; you get an error message instead.
+  - Serial GPS receivers that send `$GNRMC` sentences work, and damaged data no longer stops the GPS.
+  - GPSD works with Python 3.9 and later. The `gps` package is no longer needed.
+  - Old or missing positions are never sent when the GPS fix is lost.
+  - Saving settings no longer clears fields, and new GPS and port settings work without a restart.
 - Instructions for installing in a Python virtual environment.
 - Notes on the JS8Call settings needed to make the utilities work.
 
@@ -53,7 +59,7 @@ Same as macOS, but install Tkinter and venv support with your package manager, f
     .venv\Scripts\pip install -r requirements.txt
     .venv\Scripts\python JS8CallUtils_v2.py
 
-Always start the application from its own folder: settings are read from and saved to `utils.cfg` in the current folder.
+Settings are saved to `utils.cfg` in the application folder.
 
 ## JS8Call settings
 

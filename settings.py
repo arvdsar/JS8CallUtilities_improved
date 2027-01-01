@@ -8,7 +8,7 @@ configfilename="utils.cfg"
 if getattr(sys, 'frozen', False):
     application_path = os.path.dirname(sys.executable)
 elif __file__:
-    application_path = os.path.dirname(__file__)
+    application_path = os.path.dirname(os.path.abspath(__file__))
 
 config_path = os.path.join(application_path, configfilename)
 
@@ -44,7 +44,7 @@ class Settings():
                                 }
         config['DEBUG'] = {'showoutput': int(showdebug) }
         
-        with open(configfilename, 'w') as configfile:
+        with open(config_path, 'w') as configfile:
             config.write(configfile)
             configfile.close()
         
@@ -90,11 +90,11 @@ class Settings():
           
     def loadconfig(self):
         config = None
-        if os.path.isfile(configfilename):
+        if os.path.isfile(config_path):
             config = configparser.ConfigParser()
-            config.read(configfilename)
+            config.read(config_path)
         else:
-            config = self.createConfigFile(configfilename)
+            config = self.createConfigFile(config_path)
         return config
     
 
