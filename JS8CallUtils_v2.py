@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 from tkinter import *
-from tkinter.ttk import Combobox
+from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
 from tkinter import IntVar, messagebox
 
@@ -14,8 +14,6 @@ import js8callAPIsupport
 import platform
 import windowsLocation
 
-HEIGHT=650
-WIDTH=500
 gpsOption=""
 
 MSG_ERROR='ERROR'
@@ -27,11 +25,40 @@ NAV_BUTTON_FONT = ('TkDefaultFont', 12)
 
 SETTINGS_LABEL_FONT_SIZE=12
 
+# Colours: grey window, white fields and buttons, dark hint text
+BG_COLOUR='#c8c8c8'
+FIELD_COLOUR='#ffffff'
+TEXT_COLOUR='#000000'
+HINT_COLOUR='#333333'
+BORDER_COLOUR='#6e6e6e'
+DISABLED_BG='#dddddd'
+DISABLED_FG='#6a6a6a'
+
+def applyStyle(root):
+    # the native macOS theme ignores most colour settings, clam honours them
+    style = ttk.Style(root)
+    style.theme_use('clam')
+    root.configure(background=BG_COLOUR)
+    style.configure('.', background=BG_COLOUR, foreground=TEXT_COLOUR,
+                    fieldbackground=FIELD_COLOUR, bordercolor=BORDER_COLOUR,
+                    lightcolor=BG_COLOUR, darkcolor=BG_COLOUR)
+    style.map('.', foreground=[('disabled', DISABLED_FG)])
+    style.configure('TButton', background=FIELD_COLOUR, lightcolor=FIELD_COLOUR,
+                    darkcolor=FIELD_COLOUR, padding=(10, 5))
+    style.map('TButton', background=[('disabled', DISABLED_BG), ('pressed', '#b0c8e8'), ('active', '#e6eefa')],
+              lightcolor=[('disabled', DISABLED_BG)], darkcolor=[('disabled', DISABLED_BG)])
+    for name in ('TEntry', 'TCombobox'):
+        style.configure(name, padding=4, lightcolor=FIELD_COLOUR)
+        style.map(name, fieldbackground=[('disabled', DISABLED_BG), ('readonly', FIELD_COLOUR)],
+                  foreground=[('disabled', DISABLED_FG)])
+    style.configure('TNotebook.Tab', padding=(16, 5), background='#aaaaaa')
+    style.map('TNotebook.Tab', background=[('selected', BG_COLOUR)], lightcolor=[('selected', BG_COLOUR)])
+
 def callback(url):
     webbrowser.open_new(url)
 
 
-class SettingsPage(Frame):
+class SettingsPage(ttk.Frame):
     def saveSettingsToFile(self, controller):
         
         print('AUTO ON START '+self.autoonstartcombo.get())
@@ -105,47 +132,35 @@ class SettingsPage(Frame):
             
          
     def __init__(self, parent, controller):
-        Frame.__init__(self, parent)
+        ttk.Frame.__init__(self, parent, padding=16)
+        self.columnconfigure(1, weight=1)
        
         self.controller = controller
-        relh = 0.05
-        fontsize=16
 
-        labelfont = ('TkDefaultFont', 12)
-        titlefont = ('TkDefaultFont', 18)
         
-        y=0.14
-        titleLabel = Label(self, text="Settings")
-        titleLabel.place(relx=0.05, relwidth=0.9,relheight=0.12)
-        titleLabel.config(font=titlefont)           
+                
+        serverLabel = ttk.Label(self, text="JS8Call Server IP")
+        serverLabel.grid(row=0, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        serverLabel = Label(self, text="JS8Call Server IP", anchor="e")
-        serverLabel.place(relx=0.05, rely=y,relwidth=0.4)
-        serverLabel.config(font=labelfont)           
-        
-        self.serverEntry = Entry(self, font=40, textvariable=controller.serverVar, justify='center')
-        self.serverEntry.place(relx=0.5,rely=y, relwidth=0.48,relheight=relh)
+        self.serverEntry = ttk.Entry(self, textvariable=controller.serverVar, justify='center')
+        self.serverEntry.grid(row=0, column=1, sticky='ew', pady=4)
         self.serverEntry.config(state=DISABLED)
         
-        y=self.addY(y)
         
         ##############################################
-        serverPortLabel = Label(self, text="JS8Call UDP Port", anchor="e")
-        serverPortLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        serverPortLabel.config(font=labelfont)           
+        serverPortLabel = ttk.Label(self, text="JS8Call UDP Port")
+        serverPortLabel.grid(row=1, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        self.serverPortEntry = Entry(self, font=fontsize, textvariable=controller.serverPortVar, justify='center')
-        self.serverPortEntry.place(relx=0.5,rely=y, relwidth=0.48,relheight=relh)
+        self.serverPortEntry = ttk.Entry(self, textvariable=controller.serverPortVar, justify='center')
+        self.serverPortEntry.grid(row=1, column=1, sticky='ew', pady=4)
         
         #############################################
-        y=self.addY(y)
         
-        gpstypecomboLabel = Label(self, text="GPS Interface", anchor="e")
-        gpstypecomboLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        gpstypecomboLabel.config(font=labelfont)           
+        gpstypecomboLabel = ttk.Label(self, text="GPS Interface")
+        gpstypecomboLabel.grid(row=2, column=0, sticky='e', padx=(0, 10), pady=4)
         
         type=0
-        self.gpstypecombo = Combobox(self, state='readonly')
+        self.gpstypecombo = ttk.Combobox(self, state='readonly')
         self.gpstypecombo.bind('<<ComboboxSelected>>', self.comchange)    
        
         if platform.system()=='Windows':
@@ -166,28 +181,24 @@ class SettingsPage(Frame):
         else:
             type=2
         self.gpstypecombo.current(type) #set the selected item
-        self.gpstypecombo.place(relx=0.5, rely=y, relwidth=0.48, relheight=relh)
+        self.gpstypecombo.grid(row=2, column=1, sticky='ew', pady=4)
         ###################################################
         
-        y=self.addY(y)
 
-        self.comportLabel = Label(self, text="GPS COM Port", anchor="e")
-        self.comportLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        self.comportLabel.config(font=labelfont)           
+        self.comportLabel = ttk.Label(self, text="GPS COM Port")
+        self.comportLabel.grid(row=3, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        self.comportEntry = Entry(self, font=fontsize, textvariable=controller.gpsComPortVar, justify='center')
-        self.comportEntry.place(relx=0.5,rely=y, relwidth=0.48,relheight=relh)
+        self.comportEntry = ttk.Entry(self, textvariable=controller.gpsComPortVar, justify='center')
+        self.comportEntry.grid(row=3, column=1, sticky='ew', pady=4)
         
         ##############################################
-        y=self.addY(y)
         
         #############################################
-        self.comportspeedLabel = Label(self, text="GPS COM Port Speed", anchor="e")
-        self.comportspeedLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        self.comportspeedLabel.config(font=labelfont)           
+        self.comportspeedLabel = ttk.Label(self, text="GPS COM Port Speed")
+        self.comportspeedLabel.grid(row=4, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        self.comportspeedEntry = Entry(self, font=fontsize, textvariable=controller.gpsComPortSpeedVar, justify='center')
-        self.comportspeedEntry.place(relx=0.5,rely=y, relwidth=0.48,relheight=relh)
+        self.comportspeedEntry = ttk.Entry(self, textvariable=controller.gpsComPortSpeedVar, justify='center')
+        self.comportspeedEntry.grid(row=4, column=1, sticky='ew', pady=4)
         
         typeString = self.gpstypecombo.get()
         if typeString=="com port" or typeString=="Network" or typeString=="Manual":
@@ -207,115 +218,101 @@ class SettingsPage(Frame):
             self.comportspeedEntry.configure(state='disabled')
          
         ##############################################
-        y = self.addY(y)
         
-        maidPrecisionLabel = Label(self, font=fontsize, text="GPS Precision", anchor="e")
-        maidPrecisionLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        maidPrecisionLabel.config(font=labelfont)           
+        maidPrecisionLabel = ttk.Label(self, text="GPS Precision")
+        maidPrecisionLabel.grid(row=5, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        self.maidPrecisionEntry = Entry(self, font=fontsize, textvariable=controller.maidPreceision, justify='center')
-        self.maidPrecisionEntry.place(relx=0.5,rely=y, relwidth=0.48,relheight=relh)
+        self.maidPrecisionEntry = ttk.Entry(self, textvariable=controller.maidPreceision, justify='center')
+        self.maidPrecisionEntry.grid(row=5, column=1, sticky='ew', pady=4)
         
         ###############################################
-        y=self.addY(y)
 
-        autotimeLabel = Label(self, text="Auto Time (mins)", anchor="e")
-        autotimeLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        autotimeLabel.config(font=labelfont)           
+        autotimeLabel = ttk.Label(self, text="Auto Time (mins)")
+        autotimeLabel.grid(row=6, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        self.autotimeEntry = Entry(self, font=fontsize, textvariable=controller.autoTimeVar, justify='center')
-        self.autotimeEntry.place(relx=0.5,rely=y, relwidth=0.48,relheight=relh)
+        self.autotimeEntry = ttk.Entry(self, textvariable=controller.autoTimeVar, justify='center')
+        self.autotimeEntry.grid(row=6, column=1, sticky='ew', pady=4)
         ###################################################
         
-        y=self.addY(y)
         
-        autoonstartLabel = Label(self, text="Auto on Startup", anchor="e")
-        autoonstartLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        autoonstartLabel.config(font=labelfont)           
+        autoonstartLabel = ttk.Label(self, text="Auto on Startup")
+        autoonstartLabel.grid(row=7, column=0, sticky='e', padx=(0, 10), pady=4)
         
         
-        self.autoonstartcombo = Combobox(self, state='readonly')
+        self.autoonstartcombo = ttk.Combobox(self, state='readonly')
         #self.gpstypecombo.bind('<<ComboboxSelected>>', self.comboChange)    
         self.autoonstartcombo['values']= ("No", "Yes")
         self.autoonstartcombo.current(controller.autoatstart) #set the selected item
-        self.autoonstartcombo.place(relx=0.5, rely=y, relwidth=0.48, relheight=relh)
+        self.autoonstartcombo.grid(row=7, column=1, sticky='ew', pady=4)
         ###########################################################
 
-        y=self.addY(y)
         
-        autodefaultLabel = Label(self, text="Default Auto Action", anchor="e")
-        autodefaultLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        autodefaultLabel.config(font=labelfont)           
+        autodefaultLabel = ttk.Label(self, text="Default Auto Action")
+        autodefaultLabel.grid(row=8, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        self.autodefaultcombo = Combobox(self, state='readonly')
+        self.autodefaultcombo = ttk.Combobox(self, state='readonly')
         #self.gpstypecombo.bind('<<ComboboxSelected>>', self.comboChange)    
        # self.autodefaultcombo['values']= ("Auto Set Grid", "Auto TX Grid")
         self.autodefaultcombo['values']= ("Auto update JS8Call Grid", "Auto TX Grid to APRSIS", "Auto TX Grid to APRSIS and Update JS8Call Grid")
  
         self.autodefaultcombo.current(controller.autooption) #set the selected item
-        self.autodefaultcombo.place(relx=0.5, rely=y, relwidth=0.48, relheight=relh)
+        self.autodefaultcombo.grid(row=8, column=1, sticky='ew', pady=4)
         ###########################################################
  
-        y=self.addY(y)
         
-        showdebugLabel = Label(self, text="Show debug output", anchor="e")
-        showdebugLabel.place(relx=0.05, rely=y,relwidth=0.4,relheight=relh)
-        showdebugLabel.config(font=labelfont)           
+        showdebugLabel = ttk.Label(self, text="Show debug output")
+        showdebugLabel.grid(row=9, column=0, sticky='e', padx=(0, 10), pady=4)
         
-        self.showdebugcombo = Combobox(self, state='readonly')
+        self.showdebugcombo = ttk.Combobox(self, state='readonly')
         #self.gpstypecombo.bind('<<ComboboxSelected>>', self.comboChange)    
         self.showdebugcombo['values']= ("No", "Yes")
         self.showdebugcombo.current(controller.showoutput) #set the selected item
-        self.showdebugcombo.place(relx=0.5, rely=y, relwidth=0.48, relheight=relh)
+        self.showdebugcombo.grid(row=9, column=1, sticky='ew', pady=4)
         ###########################################################
         
-        y=self.addY(y)
         
-        self.saveButton = Button(self, text="Save", command=lambda:self.saveSettingsToFile(controller), bg="white", font=30)
-        self.saveButton.place(relx=0.3,rely=y,relwidth=0.48,relheight=relh)
+        self.saveButton = ttk.Button(self, text="Save", command=lambda:self.saveSettingsToFile(controller))
+        self.saveButton.grid(row=10, column=1, sticky='e', pady=(12, 0))
         
-        aboutMeLabel = Label(self,text="http://m0iax.com/findme", font=30)
-        aboutMeLabel.place(relx=0.05, rely=0.9,relwidth=0.9,relheight=0.10)
+        aboutMeLabel = ttk.Label(self, text="http://m0iax.com/findme", foreground=HINT_COLOUR, cursor='hand2')
+        aboutMeLabel.grid(row=11, column=0, columnspan=2, pady=(20, 0))
         aboutMeLabel.bind("<Button-1>", lambda e: callback("http://m0iax.com/findme"))
-        aboutMeLabel.config(font=labelfont)           
         
-class GPSPage(Frame):
+class GPSPage(ttk.Frame):
 
     def __init__(self, parent, controller):
         
-        Frame.__init__(self, parent)
+        ttk.Frame.__init__(self, parent, padding=16)
         
         self.controller = controller
-        
-        self.configure(bg="navy", bd=5)
         
         self.var1 = StringVar()
         self.var2 = StringVar()
         self.latlonvar = StringVar()
         
-        titleLabel = Label(self, text="Maidenhead Locator")
-        titleLabel.place(relx=0.05, relwidth=0.9,relheight=0.10)
+        self.columnconfigure(0, weight=1)
+        self.columnconfigure(1, weight=1)
         
-        gridrefEntry = Entry(self, textvariable=controller.var1, justify='center')
-        gridrefEntry.place(rely=0.14, relwidth=0.48,relheight=0.14)
+        titleLabel = ttk.Label(self, text="Maidenhead Locator", font=('TkDefaultFont', 18))
+        titleLabel.grid(row=0, column=0, columnspan=2, pady=(8, 8))
         
-        getGridButton = Button(self, text="Get Grid from GPS", command=self.getGridRef, bg="white")
-        getGridButton.place(relx=0.52,rely=0.14,relwidth=0.48,relheight=0.14)
+        gridrefEntry = ttk.Entry(self, textvariable=controller.var1, justify='center', font=('TkDefaultFont', 28), width=12)
+        gridrefEntry.grid(row=1, column=0, columnspan=2, sticky='ew')
         
-        latlonEntry = Entry(self, textvariable=controller.latlonvar, justify='center')
-        latlonEntry.place(rely=0.3, relwidth=0.48,relheight=0.10)
+        latlonEntry = ttk.Entry(self, textvariable=controller.latlonvar, justify='center')
+        latlonEntry.grid(row=2, column=0, columnspan=2, sticky='ew', pady=(8, 0))
         
-        #self.latlonButton = Button(self, text="Lat Lon to Msg Text", command=lambda:controller.setMapLink, bg="white", font=30)
-        #self.latlonButton.place(relx=0.52,rely=0.3,relwidth=0.48,relheight=0.10)
-        #self.latlonButton.configure(state='disabled')
+        getGridButton = ttk.Button(self, text="Get Grid from GPS", command=self.getGridRef)
+        getGridButton.grid(row=3, column=0, columnspan=2, sticky='ew', pady=(16, 8))
          
-        self.setJS8CallGridButton = Button(self, text="Send Grid to JS8Call", command=lambda: controller.sendGridToJS8Call(gridrefEntry.get()), bg="white")
-        self.setJS8CallGridButton.place(relx=0.02, rely=0.42,relwidth=0.45,relheight=0.2)
+        self.setJS8CallGridButton = ttk.Button(self, text="Send Grid to JS8Call", command=lambda: controller.sendGridToJS8Call(gridrefEntry.get()))
+        self.setJS8CallGridButton.grid(row=4, column=0, sticky='ew', padx=(0, 4))
         self.setJS8CallGridButton.configure(state='disabled')
         
-        self.sendJS8CallALLCALLButton = Button(self, text="TX Grid", command=lambda: controller.sendGridToALLCALL(gridrefEntry.get()), bg="white")
-        self.sendJS8CallALLCALLButton.place(relx=0.55, rely=0.42,relwidth=0.44,relheight=0.2)
+        self.sendJS8CallALLCALLButton = ttk.Button(self, text="TX Grid", command=lambda: controller.sendGridToALLCALL(gridrefEntry.get()))
+        self.sendJS8CallALLCALLButton.grid(row=4, column=1, sticky='ew', padx=(4, 0))
         self.sendJS8CallALLCALLButton.configure(state='disabled')
+    
     
     def getGridRef(self):
         
@@ -336,7 +333,7 @@ class GPSPage(Frame):
 #                self.ngrStr.set('No Fix')
 #                self.var1.set('No Fix')
 #                self.latlonvar.set('No Fix')
-class MessagePage(Frame):
+class MessagePage(ttk.Frame):
     def createMessageString(self):
         messageString=""
         mode=""
@@ -426,143 +423,107 @@ class MessagePage(Frame):
 
     def configureForm(self, mode):
         if mode=="SOTA Spot":
-            self.sotafreq.configure(state='normal', background="white")
-            self.sotaMode.configure(state='normal', background="white")
-            self.sotaNote.configure(state='normal', background="white")
-            self.sotaref.configure(state='normal', background="white")
-            self.st.configure(state='disabled')
-            self.tocall.config({"background": "silver"})
-
-           # self.sotaref.configure( background="silver",state='readonly')
-           
-            self.st.insert('1.0',"Enter SOTA Spot details in boxes below. Complete all 4.")
+            for field in (self.sotaref, self.sotafreq, self.sotaNote):
+                field.configure(state='normal')
+            self.sotaMode.configure(state='readonly')
             self.tocall.configure(state='readonly')
-            self.st.config({"background": "silver"})
+            
+            self.st.configure(state='normal')
+            self.st.delete('1.0', END)
+            self.st.insert('1.0',"Enter SOTA Spot details in boxes below. Complete all 4.")
+            self.st.configure(state='disabled', foreground=DISABLED_FG, background=DISABLED_BG)
         else:
             self.tocall.configure(state='normal')
             
-            self.sotafreq.configure(state='readonly')
-            self.sotaMode.configure(state='readonly')
-            self.sotaNote.configure(state='readonly')
-            self.sotaref.configure(state='readonly')
-            self.sotaref.config({"background": "silver"})
+            for field in (self.sotaref, self.sotafreq, self.sotaMode, self.sotaNote):
+                field.configure(state='disabled')
             
-            self.st.configure(state='normal')
-            self.st.config({"background": "white"})
-            self.tocall.config({"background": "white"})
+            self.st.configure(state='normal', foreground=TEXT_COLOUR, background=FIELD_COLOUR)
             if self.tocall.get()=="APRS2SOTA":
                 self.tocall.delete(0,END)
-            self.st.delete('1.0', 'end-1c')
-        
-            
-
+            self.st.delete('1.0', END)
     def addy(self,y):
         y=y+0.08
         return y
     def __init__(self, parent, controller):
-        Frame.__init__(self, parent)
+        ttk.Frame.__init__(self, parent, padding=16)
         
         self.controller=controller
-        self.configure(bg="black", bd=5)
+        self.columnconfigure(0, weight=1)
+        self.columnconfigure(1, weight=1)
+        
         ############################################################
         #                 APRS Messaging form                     #
         ############################################################
-
-        #aprsFrame=tk.Frame(self.mainWindow, bg="black", bd=5)
-        #aprsFrame.place(relx=0.5,rely=0.48, relwidth=0.95, relheight=0.4, anchor='n')
-
-        self.aprstitleLabel = Label(self, font=10, text="APRS Messages")
-        self.aprstitleLabel.place(relx=0.05, relwidth=0.9,relheight=0.1)
-       
-        self.aprstypelabel = Label(self, text="APRS Message Type", justify="left")
-        self.aprstypelabel.place(relx=0.01, rely=0.14,relwidth=0.3, relheight=0.05)
-        y=0.14
-        self.combo = Combobox(self, state='readonly')
+        self.aprstypelabel = ttk.Label(self, text="APRS Message Type")
+        self.aprstypelabel.grid(row=0, column=0, sticky='w')
+        self.combo = ttk.Combobox(self, state='readonly')
         self.combo.bind('<<ComboboxSelected>>', self.comboChange)    
         self.combo['values']= ("Email", "SMS", "APRS","SOTA Spot")
         self.combo.current(0) #set the selected item
-        self.combo.place(relx=0.42, rely=y, relwidth=0.3, relheight=0.05)
-        y=self.addy(y)
-        self.lbl1 = Label(self, text="JS8Call Mode", justify="left")
-        self.lbl1.place(relx=0.01, rely=y)
- 
-        self.combo2 = Combobox(self, state='readonly')
+        self.combo.grid(row=1, column=0, sticky='ew', padx=(0, 6))
+        
+        self.lbl1 = ttk.Label(self, text="JS8Call Mode")
+        self.lbl1.grid(row=0, column=1, sticky='w', padx=(6, 0))
+        self.combo2 = ttk.Combobox(self, state='readonly')
         self.combo2['values']= ("Normal")
         self.combo2.current(0) #set the selected item
-        self.combo2.place(relx=0.42, rely=y, relwidth=0.3)
- 
-        y=self.addy(y)
-        self.callLbl = Label(self, text="Enter Email Address", justify="left")
-        self.callLbl.place(relx=0.01, rely=y)
- 
-        self.tocall = Entry(self,width=37)
-        self.tocall.place(relx=0.42, rely=y, relwidth=0.5)
- 
-        y=self.addy(y)
-        self.msgLabel = Label(self, text="Message Text", justify="left")
-        self.msgLabel.place(relx=0.01, rely=y)
- 
-        self.st = ScrolledText(self, height=4)
-        self.st.place(relx=0.35, rely=y, relwidth=0.6)
- 
-        y=y+0.05
-        self.btn = Button(self, text="Set JS8Call Text", command=self.setAPRSMessage, width=20)
-        self.btn.place(relx=0.01, rely=y, relwidth=0.3)
+        self.combo2.grid(row=1, column=1, sticky='ew', padx=(6, 0))
         
- 
-        y=y+0.05 #self.addy(y)
-        self.btn2 = Button(self, text="TX With JS8Call", command=self.txAPRSMessage, width=20)
-        self.btn2.place(relx=0.01, rely=y, relwidth=0.3)
- 
+        self.callLbl = ttk.Label(self, text="Enter Email Address")
+        self.callLbl.grid(row=2, column=0, columnspan=2, sticky='w', pady=(10, 0))
+        self.tocall = ttk.Entry(self)
+        self.tocall.grid(row=3, column=0, columnspan=2, sticky='ew')
         
-        y=y+0.1
+        self.msgLabel = ttk.Label(self, text="Message Text")
+        self.msgLabel.grid(row=4, column=0, columnspan=2, sticky='w', pady=(10, 0))
+        self.st = ScrolledText(self, height=4, width=40, wrap='word', font='TkDefaultFont',
+                               background=FIELD_COLOUR, foreground=TEXT_COLOUR, insertbackground=TEXT_COLOUR)
+        self.st.grid(row=5, column=0, columnspan=2, sticky='nsew')
+        self.rowconfigure(5, weight=1)
         
-        self.sotarefLbl = Label(self, text="SOTA Ref", justify="left")
-        self.sotarefLbl.place(relx=0.01, rely=y)
+        ############################################################
+        #                     SOTA Spot fields                     #
+        ############################################################
+        sota = ttk.LabelFrame(self, text="SOTA Spot", padding=8)
+        sota.grid(row=6, column=0, columnspan=2, sticky='ew', pady=(12, 0))
+        sota.columnconfigure(1, weight=1)
+        sota.columnconfigure(3, weight=1)
         
-        self.sotaref = Entry(self,width=20, state='readonly')
-        self.sotaref.place(relx=0.18, rely=y, relwidth=0.18)
+        self.sotarefLbl = ttk.Label(sota, text="SOTA Ref")
+        self.sotarefLbl.grid(row=0, column=0, sticky='e', padx=(0, 6))
+        self.sotaref = ttk.Entry(sota, width=10, state='disabled')
+        self.sotaref.grid(row=0, column=1, sticky='ew')
         
-        self.sotafreqLbl = Label(self, text="Frequency", justify="left")
-        self.sotafreqLbl.place(relx=0.38, rely=y)
+        self.sotafreqLbl = ttk.Label(sota, text="Frequency")
+        self.sotafreqLbl.grid(row=0, column=2, sticky='e', padx=(12, 6))
+        self.sotafreq = ttk.Entry(sota, width=10, state='disabled')
+        self.sotafreq.grid(row=0, column=3, sticky='ew')
         
-        self.sotafreq = Entry(self,width=20,state='readonly')
-        self.sotafreq.place(relx=0.58, rely=y, relwidth=0.18)
-
-        y=y+0.06
-        
-        self.sotaModeLbl = Label(self, text="Mode", justify="left")
-        self.sotaModeLbl.place(relx=0.01, rely=y)
-        
-        self.sotaMode = Combobox(self, state='readonly')
-        #self.sotaMode.bind('<<ComboboxSelected>>', self.comboChange)   
+        self.sotaModeLbl = ttk.Label(sota, text="Mode")
+        self.sotaModeLbl.grid(row=1, column=0, sticky='e', padx=(0, 6), pady=(6, 0))
+        self.sotaMode = ttk.Combobox(sota, width=8)
         # AM,CW,DATA,DV,FM,SSB,OTHER 
         self.sotaMode['values']= ("DATA", "AM", "CW","DV", "FM", "SSB", "OTHER")
         self.sotaMode.current(0) #set the selected item
-        #self.sotaMode.place(relx=0.42, rely=y, relwidth=0.3, relheight=0.05)
-
-        #self.sotaMode = Entry(self,width=10,state='readonly')
-        self.sotaMode.place(relx=0.18, rely=y, relwidth=0.18)
+        self.sotaMode.configure(state='disabled')
+        self.sotaMode.grid(row=1, column=1, sticky='ew', pady=(6, 0))
         
-
-        self.sotaNoteLbl = Label(self, text="Note", justify="left")
-        self.sotaNoteLbl.place(relx=0.38, rely=y)
+        self.sotaNoteLbl = ttk.Label(sota, text="Note")
+        self.sotaNoteLbl.grid(row=1, column=2, sticky='e', padx=(12, 6), pady=(6, 0))
+        self.sotaNote = ttk.Entry(sota, width=10, state='disabled')
+        self.sotaNote.grid(row=1, column=3, sticky='ew', pady=(6, 0))
         
-        self.sotaNote = Entry(self,width=20,state='readonly')
-        self.sotaNote.place(relx=0.58, rely=y, relwidth=0.18)
- 
-
-        y=self.addy(y)
-        #y=self.addy(y)
+        buttons = ttk.Frame(self)
+        buttons.grid(row=7, column=0, columnspan=2, sticky='e', pady=(12, 0))
+        self.btn = ttk.Button(buttons, text="Set JS8Call Text", command=self.setAPRSMessage)
+        self.btn.grid(row=0, column=0, padx=(0, 8))
+        self.btn2 = ttk.Button(buttons, text="TX With JS8Call", command=self.txAPRSMessage, default='active')
+        self.btn2.grid(row=0, column=1)
         
-        self.note1label = Label(self, text="Click Set JS8Call text to set the message text in JS8Call", justify="center", wraplength=300)
-        self.note1label.place(relx=0.1, rely=y, relwidth=0.8)
-        y=self.addy(y)
-        self.note2label = Label(self, text="Click TX with JS8Call to set the message text in JS8Call and start transmitting", justify="center", wraplength=300)
-        self.note2label.place(relx=0.1, rely=y, relwidth=0.8)
-        y=self.addy(y)
-        self.note3label = Label(self, text="To use the SOTA Spot function please ensure you are registered see https://www.sotaspots.co.uk/Aprs2Sota_Info.php", justify="center", wraplength=300)
-        self.note3label.place(relx=0.1, rely=y, relwidth=0.8)
+        self.note3label = ttk.Label(self, text="SOTA Spot needs registration, see https://www.sotaspots.co.uk/Aprs2Sota_Info.php", foreground=HINT_COLOUR, wraplength=440, cursor='hand2')
+        self.note3label.grid(row=8, column=0, columnspan=2, sticky='w', pady=(10, 0))
+        self.note3label.bind("<Button-1>", lambda e: callback("https://www.sotaspots.co.uk/Aprs2Sota_Info.php"))
        
 class App(Tk):
     def showMessage(self, messagetype, messageString):
@@ -649,30 +610,8 @@ class App(Tk):
     
    
     def show_frame(self, context):
-        frame = self.frames[context]
-        frame.tkraise()
-    def nav_buttons(self, frame, controller):
-        
-#        gps_page=Button(frame, text="GPS", command=lambda:controller.show_frame(GPSPage), bg="white", font=NAV_BUTTON_FONT, width=NAV_BUTTON_WIDTH)
-#        gps_page.grid(row=2, column=0)
-#        aprs_page=Button(frame, text="APRS Message", command=lambda:controller.show_frame(MessagePage), bg="white", font=NAV_BUTTON_FONT, width=NAV_BUTTON_WIDTH)
-#        aprs_page.grid(row=2, column=1)
-#        settings_page=Button(frame, text="Settings", command=lambda:controller.show_frame(SettingsPage), bg="white", font=NAV_BUTTON_FONT, width=NAV_BUTTON_WIDTH)
-#        settings_page.grid(row=2, column=2)
+        self.notebook.select(self.frames[context])
 
-        rh=0.1
-        rw=0.28
-        rx=0.01
-       # ry=0.02
-        
-        gps_page=Button(frame, text="GPS", command=lambda:controller.show_frame(GPSPage), bg="white")
-        gps_page.grid(row=2, column=0, sticky=W+E+N+S, padx=5, pady=5)
-
-        aprs_page=Button(frame, text="APRS Message", command=lambda:controller.show_frame(MessagePage), bg="white")
-        aprs_page.grid(row=2, column=1, sticky=W+E+N+S, padx=5, pady=5)
-        settings_page=Button(frame, text="Settings", command=lambda:controller.show_frame(SettingsPage), bg="white")
-        settings_page.grid(row=2, column=2, sticky=W+E+N+S, padx=5, pady=5)
-    
     def sendGridToALLCALL(self,gridText):
         if self.gpsl!=None:
             status=self.gpsl.getStatus()
@@ -935,8 +874,8 @@ class App(Tk):
             if self.gpsl!=None:
                 self.gpsl.start()
 
-        self.geometry(str(WIDTH)+"x"+str(HEIGHT))
         self.title("JS8Call Utilities by M0IAX")
+        applyStyle(self)
         
         self.gpsComPortVar = StringVar()
         self.gpsComPortSpeedVar = StringVar()
@@ -958,38 +897,37 @@ class App(Tk):
         if self.useManualPosition:
             self.var1.set(self.manualposition)
             
-            
-        #Main window frame
-        container = Frame(self)
-        container.pack(side="top", fill="both", expand=True)
-        container.grid_rowconfigure(0, weight=1)
-        container.grid_columnconfigure(0, weight=1)
+        #Main window: one tab per page
+        main = ttk.Frame(self, padding=12)
+        main.pack(fill="both", expand=True)
+        main.columnconfigure(0, weight=1)
+        main.rowconfigure(0, weight=1)
+        
+        self.notebook = ttk.Notebook(main)
+        self.notebook.grid(row=0, column=0, sticky='nsew')
         
         self.frames = {}
 
-        for F in (GPSPage, MessagePage, SettingsPage):
-            frame = F(container, self)
+        for F, tabName in ((GPSPage, "GPS"), (MessagePage, "APRS Message"), (SettingsPage, "Settings")):
+            frame = F(self.notebook, self)
             self.frames[F] = frame
-            frame.grid(row=0, column=0, sticky='nsew')
+            self.notebook.add(frame, text=tabName)
             
         self.show_frame(GPSPage)
 
-        bottomFrame=Frame(self)
-        bottomFrame.pack()
+        bottomFrame = ttk.LabelFrame(main, text="Auto update", padding=10)
+        bottomFrame.grid(row=1, column=0, sticky='ew', pady=(12, 0))
+        bottomFrame.columnconfigure(0, weight=1)
                 
-        self.autocombo = Combobox(bottomFrame, state='readonly',width=45)
-        self.autocombo.state='disabled'
+        self.autocombo = ttk.Combobox(bottomFrame, state='readonly')
         self.autocombo.bind('<<ComboboxSelected>>', self.autocomboChange)    
         self.autocombo['values']= ("Auto update JS8Call Grid", "Auto TX Grid to APRSIS", "Auto TX Grid to APRSIS and Update JS8Call Grid")
- 
         self.autocombo.current(self.autooption) #set the selected item
-        #self.autocombo.place(relx=0.05,rely=0.63, relwidth=0.9,relheight=0.1)
-        self.autocombo.grid(row=0, column=0,sticky=W+E+N+S)
+        self.autocombo.grid(row=0, column=0, columnspan=2, sticky='ew')
     
         self.autoGridToJS8Call = IntVar(value=self.autoatstart)
-        self.autoGridCheck = Checkbutton(bottomFrame, text="Enable Auto update every "+str(self.timeinmins)+" mins.", variable=self.autoGridToJS8Call, command=self.cb)
-        #self.autoGridCheck.place(relx=0.05,rely=0.71, relwidth=0.9,relheight=0.1)
-        self.autoGridCheck.grid(row=1, column=0, sticky=W+E+N+S, padx=5, pady=5)
+        self.autoGridCheck = ttk.Checkbutton(bottomFrame, text="Enable Auto update every "+str(self.timeinmins)+" mins.", variable=self.autoGridToJS8Call, command=self.cb)
+        self.autoGridCheck.grid(row=1, column=0, sticky='w', pady=(8, 0))
 
         if self.gpsOption=='None':
             self.autoGridCheck.configure(state='disabled')
@@ -1001,14 +939,13 @@ class App(Tk):
         self.timerStr = StringVar()
         
         self.timerStr.set("Timer Not Active")
-        self.timerlabel = Label(bottomFrame, textvariable=self.timerStr )
-        #self.timerlabel.place(relx=0.05,rely=0.81, relwidth=0.9,relheight=0.1)
-        self.timerlabel.grid(row=2, column=0,sticky=W+E+N+S)
-    
-        buttonFrame=Frame(self)
-        buttonFrame.pack()
+        self.timerlabel = ttk.Label(bottomFrame, textvariable=self.timerStr, foreground=HINT_COLOUR)
+        self.timerlabel.grid(row=1, column=1, sticky='e', pady=(8, 0))
         
-        self.nav_buttons(buttonFrame, self)
+        self.minsize(520, 0)
+        
+        self.update_timer()
+        #self.update_status_timer()
         
         self.update_timer()
         #self.update_status_timer()
