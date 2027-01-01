@@ -821,7 +821,7 @@ class App(Tk):
         self.sending = False
         self.startGPS()
 
-        self.title("JS8Call Utilities by M0IAX")
+        self.title("JS8Call Utilities Improved")
         applyStyle(self)
         
         self.gpsComPortVar = StringVar()
