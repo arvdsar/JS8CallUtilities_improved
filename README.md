@@ -1,3 +1,85 @@
+# JS8Call Utilities (improved)
+
+This is my improved version of **JS8CallUtilities_V2**, made with the help of [Claude](https://claude.com/claude-code).
+
+## Credits
+
+The original application was written by **Mark, M0IAX**. All credit for the idea and the functionality goes to Mark:
+
+- Original project: https://github.com/m0iax/JS8CallUtilities_V2
+- Contact: http://m0iax.com/findme
+
+JS8Call was created by Jordan, KN4CRD: http://js8call.com
+
+## What is different in this version
+
+- Restyled user interface: tabs for GPS, APRS Message and Settings, aligned layout and higher contrast.
+- Instructions for installing in a Python virtual environment.
+- Notes on the JS8Call settings needed to make the utilities work.
+
+## Tested with
+
+JS8Call 3.0.3 on macOS 27, using Python 3.14. The changes in this version have not been tested on Windows, Linux or Raspberry Pi.
+
+## Installation in a virtual environment
+
+Get the code:
+
+    git clone https://github.com/arvdsar/JS8CallUtilities_improved.git
+    cd JS8CallUtilities_improved
+
+### macOS
+
+With Homebrew Python, Tkinter is a separate package. Use the version that matches your Python:
+
+    brew install python-tk@3.14
+
+Create the virtual environment and install the dependencies:
+
+    python3 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
+
+Start the application:
+
+    .venv/bin/python JS8CallUtils_v2.py
+
+### Linux and Raspberry Pi
+
+Same as macOS, but install Tkinter and venv support with your package manager, for example `sudo apt install python3-tk python3-venv`.
+
+### Windows
+
+    py -m venv .venv
+    .venv\Scripts\pip install -r requirements.txt
+    .venv\Scripts\python JS8CallUtils_v2.py
+
+Always start the application from its own folder: settings are read from and saved to `utils.cfg` in the current folder.
+
+## JS8Call settings
+
+By default JS8Call ignores requests from other programs, and the utilities will not show an error when that happens.
+
+In JS8Call open **Settings > Reporting**, and in the API section:
+
+1. Enable the **UDP Server API**.
+2. Enable **Accept UDP Requests**.
+3. Use server `127.0.0.1` and port `2242` (the same values as in the utilities).
+
+After clicking a button in the utilities it can take up to 15 seconds before anything happens, because the utilities wait for the next message from JS8Call.
+
+### Transmitting
+
+**TX With JS8Call** only transmits when:
+
+- the outgoing message box in JS8Call is empty, and
+- **AUTO** is enabled in JS8Call.
+
+Otherwise the message waits in the JS8Call queue and **can be transmitted later**, for example after you clear the message box. Restart JS8Call to empty the queue.
+
+## Original documentation
+
+The text below is from the original README by M0IAX.
+
 JS8CallUtils_v2
 
 <b>Note to existing users or users that already have python installed</b>
@@ -20,47 +102,6 @@ For raspberry pi please ensure you have installed and configured the GPSD servic
 
 It also allows you to send messages into the ARRS system, APRS, Email or SMS message types.
 
-To use, download the files, ensure you have python version 3 installed and install the follwoing dependencies enter the following on the command line:
-
-<b>Note that you require Python to be installed version 3.7 and above. Other versions may not work correctly for all the functions</b>
-<br>
-Clone or download and unzip the code. NOw run a command prompt and cd to the downloaded directory.
-<br>
-<b>cd JS8CallUtilities _V2</b><br>
-<br>
-to ensure you have the correct versions of the required python modules run the following command:
-
-<br>
-
-<b>LINUX (including Raspberry Pi)<br>
-pip3 install -r requirements.txt
-
-<b>Windows<br>
-py -m pip3 install -r requirements.txt
-
-<br>
-on Linux now enter<br><b> chmod +x JS8CallUtils_v2.py</b><br>
-
-<p>Note, I found that on the <b>raspberry pi</b> at least if I had the serial package installed I was not able to use the serial GPS option. I was able to resolve this problem by removing it 
-  
-pip3 uninstall serial
-  
-(note that you should install pyserial as in the above instructions if you want to use gps in serial port mode)
-the comport value to enter should be
-/dev/ttyACM0
-
-</p>
-
-you should now be ready to run the app
-<br>
-Linux:<br>
-  <b>./JS8CallUtils_v2.py</b><br>
-  <p>If that does not work try</p>
-<b>python3 JS8CallUtils_v2.py</b>
-<br>
-Windows<br>
-<b>py JS8CallUtils_v2.py</b>
-
 When running click on settings and select the GPS Interface type. On Windows select coim port, on Raspberry Pi select GPSD and on Linux
 select either GPSD or com port. Select 'None' if you do not have a GPS attached.
 <br>
@@ -81,5 +122,3 @@ You can find my social media contact info here: http:m0iax.com/findme
 73!
 
 Mark
-
-
