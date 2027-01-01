@@ -417,7 +417,6 @@ class MessagePage(ttk.Frame):
             self.callLbl.config(text='Enter cell phone number')
         elif mode=="SOTA Spot":
             self.callLbl.config(text='Will be sent to APRS2SOTA')
-            self.tocall.insert(0,"APRS2SOTA")
 
         self.configureForm(mode)
 
@@ -426,21 +425,27 @@ class MessagePage(ttk.Frame):
             for field in (self.sotaref, self.sotafreq, self.sotaNote):
                 field.configure(state='normal')
             self.sotaMode.configure(state='readonly')
-            self.tocall.configure(state='readonly')
+            # remember what was typed, unless SOTA is already showing
+            if str(self.tocall.cget('state'))!='readonly':
+                self.typedCall = self.tocall.get()
+                self.tocall.delete(0,END)
+                self.tocall.insert(0,"APRS2SOTA")
+                self.tocall.configure(state='readonly')
             
             self.st.configure(state='normal')
             self.st.delete('1.0', END)
             self.st.insert('1.0',"Enter SOTA Spot details in boxes below. Complete all 4.")
             self.st.configure(state='disabled', foreground=DISABLED_FG, background=DISABLED_BG)
         else:
-            self.tocall.configure(state='normal')
+            if str(self.tocall.cget('state'))=='readonly':
+                self.tocall.configure(state='normal')
+                self.tocall.delete(0,END)
+                self.tocall.insert(0,self.typedCall)
             
             for field in (self.sotaref, self.sotafreq, self.sotaMode, self.sotaNote):
                 field.configure(state='disabled')
             
             self.st.configure(state='normal', foreground=TEXT_COLOUR, background=FIELD_COLOUR)
-            if self.tocall.get()=="APRS2SOTA":
-                self.tocall.delete(0,END)
             self.st.delete('1.0', END)
     def addy(self,y):
         y=y+0.08
