@@ -27,7 +27,13 @@ class locationservices(threading.Thread):
         return ""
         #return self.current_ngr
     def getMaidenhead(self):
-        self.setLocationFromWindows()
+        try:
+            self.setLocationFromWindows()
+        except (ValueError, IndexError, OSError) as e:
+            print('No position from Windows:', e)
+            self.mhGrid = None
+            self.current_lat = None
+            self.current_lon = None
         return self.mhGrid
     def setReadGPS(self, read):
         self.readGPS = read
@@ -59,7 +65,7 @@ class locationservices(threading.Thread):
 
         lat = float(out[0])
         lon = float(out[1])
-        radius = int(out[2])
+        radius = float(out[2])
 
         if self.showOutput:
             print(lat, lon, radius)

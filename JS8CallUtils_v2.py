@@ -13,6 +13,9 @@ import settings
 import js8callAPIsupport
 import platform
 import windowsLocation
+import queue
+import threading
+import traceback
 
 gpsOption=""
 
@@ -87,6 +90,13 @@ class SettingsPage(ttk.Frame):
         debug = 0
         if yesno=='Yes':
             debug=1
+      
+        for name, entry, lowest in (("JS8Call UDP Port", self.serverPortEntry, 1),
+                                    ("GPS Precision", self.maidPrecisionEntry, 1),
+                                    ("Auto Time", self.autotimeEntry, 1)):
+            if not entry.get().strip().isdecimal() or int(entry.get())<lowest:
+                controller.showMessage(MSG_ERROR, name+" must be a whole number of at least "+str(lowest)+". Settings not saved.")
+                return
       
         settings.Settings().saveConfigFile(self.serverEntry.get(),
                                            self.serverPortEntry.get(),
@@ -393,9 +403,7 @@ class MessagePage(ttk.Frame):
             self.controller.showMessage(js8callAPIsupport.MSG_ERROR, messageString)
             return
     
-        self.controller.sendMessage(messageType, messageString)
-        
-        self.controller.showMessage(js8callAPIsupport.MSG_INFO, "Message text set in JS8Call, please use JS8Call to send the message.")
+        self.controller.sendMessage(messageType, messageString, "Message text set in JS8Call, please use JS8Call to send the message.")
             
     def txAPRSMessage(self):
         messageType=js8callAPIsupport.TYPE_TX_SEND
@@ -404,8 +412,7 @@ class MessagePage(ttk.Frame):
         if messageString.startswith("Error"):
             return
         
-        self.controller.sendMessage(messageType, messageString)
-        self.controller.showMessage(js8callAPIsupport.MSG_INFO,"Message sent to JS8Call. It will now transmit the message.")
+        self.controller.sendMessage(messageType, messageString, "Message sent to JS8Call. It will now transmit the message.")
 
     def comboChange(self, event):
         mode = self.combo.get()
@@ -539,8 +546,45 @@ class App(Tk):
         elif messagetype==MSG_INFO:
             messagebox.showinfo("Information",messageString)
     
-    def sendMessage(self, messageType,messageText):
-        self.api.sendMessage(messageType,messageText)
+    def sendMessage(self, messageType, messageText, successText=None):
+        if self.sending:
+            self.showMessage(MSG_WARN, "Still waiting for JS8Call. Try again in a moment.")
+            return
+        def onSuccess():
+            if successText!=None:
+                self.showMessage(MSG_INFO, successText)
+        self.sendInBackground([(messageType, messageText)], onSuccess,
+                              lambda error: self.showMessage(MSG_ERROR, error))
+
+    def sendInBackground(self, messages, onSuccess=lambda: None, onError=print):
+        # Waiting for JS8Call can take a while. Do that in a thread, and report
+        # back on the UI thread because Tkinter is not thread safe.
+        self.sending = True
+        result = queue.Queue()
+        
+        def work(api):
+            try:
+                api.sendMessages(messages)
+                result.put(None)
+            except TimeoutError:
+                result.put("No contact with JS8Call. Is it running, with the UDP Server API enabled?")
+            except Exception as e:
+                result.put("Could not send to JS8Call: "+str(e))
+        
+        def check():
+            try:
+                error = result.get_nowait()
+            except queue.Empty:
+                self.after(100, check)
+                return
+            self.sending = False
+            if error==None:
+                onSuccess()
+            else:
+                onError(error)
+        
+        threading.Thread(target=work, args=(self.api,), daemon=True).start()
+        self.after(100, check)
     
     def getGrid(self):
         
@@ -617,20 +661,25 @@ class App(Tk):
     def show_frame(self, context):
         self.notebook.select(self.frames[context])
 
+    def gpsStatus(self):
+        if self.useManualPosition:
+            return "Manual Grid"
+        if self.gpsl==None:
+            return "GPS not running" if self.gpsOption=='None' else "Error, GPS not running"
+        return self.gpsl.getStatus()
+
+    def sendGrid(self, messageType, prefix, gridText):
+        status = self.gpsStatus()
+        if status.startswith('Error'):
+            self.showMessage(MSG_ERROR, status)
+        elif gridText and gridText!="No Fix":
+            self.sendMessage(messageType, prefix+gridText)
+
     def sendGridToALLCALL(self,gridText):
-        if self.gpsl!=None:
-            status=self.gpsl.getStatus()
-        if self.useManualPosition==True:
-            status="Manual Grid"
-        
-        self.api.sendGridToALLCALL(gridText, status)
+        self.sendGrid(js8callAPIsupport.TYPE_TX_GRID, js8callAPIsupport.TXT_ALLCALLGRID, gridText)
+
     def sendGridToJS8Call(self, gridText):
-        if self.gpsl!=None:
-            status=self.gpsl.getStatus()
-        if self.useManualPosition==True:
-            status="Manual Grid"
-            
-        self.api.sendGridToJS8Call(gridText, status)
+        self.sendGrid(js8callAPIsupport.TYPE_STATION_SETGRID, '', gridText)
       
     def __exit__(self, exc_type, exc_val, exc_tb):
         print("Main Window is closing, call any function you'd like here!")
@@ -648,37 +697,44 @@ class App(Tk):
         print('Exiting. Thanks for using JS8CallUtils By M0IAX')
         self.destroy()  
     def update_timer(self):
+        try:
+            self.timerTick()
+        except Exception:
+            # keep the timer running, the next attempt may work
+            traceback.print_exc()
+        finally:
+            self.after(1000, self.update_timer)
+
+    def timerTick(self):
         if self.autoGridToJS8Call.get()==0:
             self.initTimer()
             self.timerStr.set("Timer Not Active")
+            return
             
-        if self.autoGridToJS8Call.get()==1:
-            
-            if self.timer<=0:
-                self.initTimer()
-            self.timer=self.timer-1
-            t="Timer: " + str(self.timer)
-            self.timerStr.set(t)
-            
-            if self.timer<=0:
-                #print('Got to Zero')
-                gridstr = self.getGrid()
-                #print('grd ', gridstr)
-                combotext=self.autocombo.get()
-                #print("combo text ", combotext)
-                if gridstr!=None and gridstr!='' and gridstr!="No Fix":
-                    if combotext=="Auto update JS8Call Grid":
-                        self.sendGridToJS8Call(gridstr)
-                    if combotext=="Auto TX Grid to APRSIS":    
-                        self.sendGridToALLCALL(gridstr)
-                    if combotext=="Auto TX Grid to APRSIS and Update JS8Call Grid":    
-                        self.sendGridToJS8Call(gridstr)
-                        self.sendGridToALLCALL(gridstr)
+        if self.timer<=0:
+            self.initTimer()
+        self.timer=self.timer-1
+        self.timerStr.set("Timer: " + str(self.timer))
+        
+        if self.timer<=0:
+            self.initTimer()
+            self.autoSendGrid()
 
-                else:
-                    print('No grid. enabld gps and wait for fix')        
-                self.initTimer()
-        self.after(1000, self.update_timer)
+    def autoSendGrid(self):
+        gridstr = self.getGrid()
+        if gridstr==None or gridstr=='' or gridstr=="No Fix":
+            print('No grid. enabld gps and wait for fix')
+            return
+        if self.sending:
+            print('Auto update skipped, still waiting for JS8Call')
+            return
+        setGrid = (js8callAPIsupport.TYPE_STATION_SETGRID, gridstr)
+        txGrid = (js8callAPIsupport.TYPE_TX_GRID, js8callAPIsupport.TXT_ALLCALLGRID+gridstr)
+        messages = {"Auto update JS8Call Grid": [setGrid],
+                    "Auto TX Grid to APRSIS": [txGrid],
+                    "Auto TX Grid to APRSIS and Update JS8Call Grid": [setGrid, txGrid]}[self.autocombo.get()]
+        # nobody may be watching, so print errors instead of opening a popup
+        self.sendInBackground(messages, onError=print)
     #def update_status_timer(self):
     #    self.mainWindow.after(10000, self.update_status_timer)
 
@@ -707,23 +763,17 @@ class App(Tk):
     def shutdownGPS(self):
         if self.gpsl!=None:
             print('Shutting down GPS Listener')
-                
-            #self.gpsl.destroy()
-            if isinstance(self.gpsl, networkGPSListener.netWorkGPS):
-                self.gpsl.teminate()
-                
             self.gpsl.setReadGPS(False)
-            self.gpsl.join()
+            self.gpsl.join(3)
             self.gpsl=None
             
     def refreshSettings(self):
         
-        self.useManualPosition=False
         self.settingValues = settings.Settings()
 
         self.showoutput = int(self.settingValues.getDebugSettingValue('showoutput'))
         
-        self.timeinmins = int(self.settingValues.getAppSettingValue('autotimeperiod'))
+        self.timeinmins = self.getAutoTime()
         self.autoatstart = int(self.settingValues.getAppSettingValue('autoonatstart'))
         self.autooption = int(self.settingValues.getAppSettingValue('autoselectedoption'))
 
@@ -731,17 +781,13 @@ class App(Tk):
         
         self.MAX_TIMER=self.timeinmins*60    
     
-        self.serverPortVar = StringVar()
-        self.serverVar = IntVar()
-        
-        self.serverPortVar.set(int(self.settingValues.getNetworkSettingValue('serverport')))
+        # update the existing variables: the entry fields are bound to them
+        self.serverPortVar.set(self.settingValues.getNetworkSettingValue('serverport'))
         self.serverVar.set(self.settingValues.getNetworkSettingValue('serverip'))
+        self.api = self.createAPI()
         
         self.gpsOption = self.settingValues.getGPSHardwareSettingValue('option')
     
-        self.gpsComPortVar = StringVar()
-        self.gpsComPortSpeedVar = StringVar()
-        
         self.gpsComPortVar.set(self.settingValues.getGPSHardwareSettingValue('gpscomport'))
         self.gpsComPortSpeedVar.set(self.settingValues.getGPSHardwareSettingValue('gpsportspeed'))
         self.maidPreceision.set(self.settingValues.getAppSettingValue('precision'))
@@ -757,57 +803,47 @@ class App(Tk):
             self.autoGridCheck.configure(state='normal')
             
             
-        if self.gpsl!=None:
+        if self.gpsSettings!=self.readGPSSettings() or self.gpsStatus().startswith('Error'):
+            self.shutdownGPS()
+            self.startGPS()
+        elif self.gpsl!=None:
             self.gpsl.setPrecision(int(self.settingValues.getAppSettingValue('precision')))
             self.gpsl.setShowDebug(self.showoutput)
-            
-        if self.gpsOptionBeforeRefresh!=self.gpsOption:
-            if self.gpsl!=None:
-                print('Shutting down GPS Listener')
-                
-                #self.gpsl.destroy()
-                if isinstance(self.gpsl, networkGPSListener.netWorkGPS):
-                    self.gpsl.teminate()
-                
-                self.gpsl.setReadGPS(False)
-                self.gpsl.join()
-                self.gpsl=None
-                
-            if self.gpsOption!='None':
-                print('Determine GPS Listener')
-                if self.gpsOption=='GPSD':
-                    print('Starting GPSD GPS Listener')
-                    self.gpsl = gpsdGPSListener.GpsListener( self.settingValues.getAppSettingValue('precision'),
-                                                            self.showoutput)
-                elif self.gpsOption=='Network':
-                    print('Starting Network GPS Listener')
-                    self.gpsl = networkGPSListener.netWorkGPS(self.settingValues.getGPSHardwareSettingValue('gpscomport'),
-                                                            self.settingValues.getGPSHardwareSettingValue('gpsportspeed'),
-                                                            self.settingValues.getAppSettingValue('precision'),
-                                                            self.showoutput)   
-                elif self.gpsOption=='Windows Location Services':
-                    print('Using Windows Location Services')
-                    self.gpsl = windowsLocation.locationservices(self.settingValues.getAppSettingValue('precision'),
-                                                            self.showoutput)  
-                elif self.gpsOption=='Manual':
-                    print('Manual Position, not suing GPS')
-                
-                    self.useManualPosition=True
-                    self.manualposition=self.settingValues.getGPSHardwareSettingValue('gpscomport')                                     
-                else:
-                    print('Running serial gps again')
-                    self.gpsl = serialGPSlistener.GPSListener(self.settingValues.getGPSHardwareSettingValue('gpscomport'),
-                                                            self.settingValues.getGPSHardwareSettingValue('gpsportspeed'),
-                                                            self.settingValues.getAppSettingValue('precision'),
-                                                            self.showoutput
-                                                            )
-                if self.gpsl!=None:
-                    self.gpsl.start()
-            else:
-                print('Setting thread to None')
-                self.gpsl=None    
-        self.gpsOptionBeforeRefresh=self.gpsOption
-            
+
+    def getAutoTime(self):
+        # 0 or less would send every second
+        return max(1, int(self.settingValues.getAppSettingValue('autotimeperiod')))
+
+    def createAPI(self):
+        return js8callAPIsupport.js8CallUDPAPICalls(self.settingValues.getNetworkSettingValue('serverip'),
+                                                    int(self.settingValues.getNetworkSettingValue('serverport')))
+
+    def readGPSSettings(self):
+        return tuple(self.settingValues.getGPSHardwareSettingValue(name) for name in ('option', 'gpscomport', 'gpsportspeed'))
+
+    def startGPS(self):
+        self.gpsSettings = self.readGPSSettings()
+        option, port, speed = self.gpsSettings
+        precision = self.settingValues.getAppSettingValue('precision')
+        
+        self.gpsl = None
+        self.useManualPosition = (option=='Manual')
+        
+        print("GPS Option "+option)
+        if option=='Manual':
+            self.manualposition = port
+        elif option=='GPSD':
+            self.gpsl = gpsdGPSListener.GpsListener(precision, self.showoutput)
+        elif option=='Network':
+            self.gpsl = networkGPSListener.netWorkGPS(port, speed, precision, self.showoutput)
+        elif option=='Windows Location Services':
+            self.gpsl = windowsLocation.locationservices(precision, self.showoutput)
+        elif option!='None':
+            self.gpsl = serialGPSlistener.GPSListener(port, speed, precision, self.showoutput)
+        
+        if self.gpsl!=None:
+            self.gpsl.daemon = True #never keep the app alive
+            self.gpsl.start()
 
     def __init__(self, *args, **kwargs):
         Tk.__init__(self, *args, **kwargs)
@@ -818,7 +854,7 @@ class App(Tk):
         
         self.showoutput = int(self.settingValues.getDebugSettingValue('showoutput'))
         
-        self.timeinmins = int(self.settingValues.getAppSettingValue('autotimeperiod'))
+        self.timeinmins = self.getAutoTime()
         self.autoatstart = int(self.settingValues.getAppSettingValue('autoonatstart'))
         self.autooption = int(self.settingValues.getAppSettingValue('autoselectedoption'))
 
@@ -827,13 +863,12 @@ class App(Tk):
         self.MAX_TIMER=self.timeinmins*60    
     
         self.serverPortVar = StringVar()
-        self.serverVar = IntVar()
+        self.serverVar = StringVar()
         
         self.serverPortVar.set(int(self.settingValues.getNetworkSettingValue('serverport')))
         self.serverVar.set(self.settingValues.getNetworkSettingValue('serverip'))
         
-        self.api = js8callAPIsupport.js8CallUDPAPICalls(self.settingValues.getNetworkSettingValue('serverip'),
-                                                        int(self.settingValues.getNetworkSettingValue('serverport')))
+        self.api = self.createAPI()
         
         self.gpsOption = self.settingValues.getGPSHardwareSettingValue('option')
     
@@ -843,41 +878,8 @@ class App(Tk):
         self.gpsComPortSpeedVar = self.settingValues.getGPSHardwareSettingValue('gpsportspeed')
         self.gpsComPortVar = self.settingValues.getGPSHardwareSettingValue('gpscomport') 
         
-        self.gpsOptionBeforeRefresh = self.gpsOption
-        
-        self.useManualPosition=False
-        
-        self.gpsl=None
-        
-        if self.gpsOption!="None":
-            print("GPS Option "+self.gpsOption)
-            if self.gpsOption=='GPSD':
-                self.gpsl = gpsdGPSListener.GpsListener( self.settingValues.getAppSettingValue('precision'),
-                                                        self.showoutput
-                                                        )
-            elif self.gpsOption=='Network':
-                self.gpsl = networkGPSListener.netWorkGPS(self.settingValues.getGPSHardwareSettingValue('gpscomport'),
-                                                            self.settingValues.getGPSHardwareSettingValue('gpsportspeed'),
-                                                            self.settingValues.getAppSettingValue('precision'),
-                                                            self.showoutput)  
-            elif self.gpsOption=='Windows Location Services':
-                    print('Using Windows Location Services')
-                    self.gpsl = windowsLocation.locationservices(
-                                                            self.settingValues.getAppSettingValue('precision'),
-                                                            self.showoutput)  
-
-            elif self.gpsOption=='Manual':
-                self.useManualPosition=True
-                self.manualposition=self.settingValues.getGPSHardwareSettingValue('gpscomport')                                      
-            else:
-                self.gpsl = serialGPSlistener.GPSListener(self.settingValues.getGPSHardwareSettingValue('gpscomport'),
-                                                        self.settingValues.getGPSHardwareSettingValue('gpsportspeed'),
-                                                        self.settingValues.getAppSettingValue('precision'),
-                                                        self.showoutput
-                                                        )
-        
-            if self.gpsl!=None:
-                self.gpsl.start()
+        self.sending = False
+        self.startGPS()
 
         self.title("JS8Call Utilities by M0IAX")
         applyStyle(self)

@@ -1,21 +1,14 @@
 import threading
-from socket import socket, AF_INET, SOCK_STREAM, SOCK_DGRAM
+from socket import create_connection
 import time
 import configparser
 import os
 import traceback
-import maidenhead as mh
+from nmea import FixTracker
 
 PACKET_SIZE=256
-SENTENCE = "$GPRMC"
-ALTERNATE_SENTENCE = "$GNRMC"
-ALT_SENTENCE = "$GPGGA"
-TIME_SENTENCE = "$GPZDA"
 
-SOUTH='S'
-WEST='W'
-
-class netWorkGPS(threading.Thread):
+class netWorkGPS(FixTracker, threading.Thread):
     
     def setStatus(self, statusString):
         self.status=statusString  
@@ -37,130 +30,61 @@ class netWorkGPS(threading.Thread):
     def get_ngr(self):
         return ""
         #return self.current_ngr
-    def getMaidenhead(self):
-        return self.mhGrid
     def setReadGPS(self, read):
         self.readGPS = read
     def teminate(self):
-        self.listening=False   
-        if self.sock!=None:
-            self.sock.setblocking(False)
+        self.readGPS=False
     def setShowDebug(self, show):
         self.showOutput=show
 
     def __init__(self, serverip, serverport, precision, showoutput):
-        super().__init__()
+        threading.Thread.__init__(self)
+        self.readGPS=True
+        self.sock=None
+        self.clearFix()
         try:
-            t = threading.Thread.__init__(self)
-            
             self.status="GPS Running"
             self.location_precision=int(precision)
     
-            self.showoutput = showoutput
+            self.showOutput = showoutput
             self.showLogOutput = False
             self.first = False
             self.listen = (serverip, int(serverport))
 
             self.current_ngr = None
             self.current_epoch = None
-            self.current_lon = None
-            self.current_lat = None
             self.altitude = None
-            self.mhGrid = None
-            self.i = 0
         except:
             print("I'm having a problem getting data from your GPS, error message below:")
             traceback.print_exc()
             self.setStatus("Error initilizing GPS, check com port and restart this app.")
+    def onConnect(self):
+        pass
     def run(self):
         print('listening on', ':'.join(map(str, self.listen)))
-        self.sock = socket(AF_INET, SOCK_STREAM)
-        self.sock.connect(self.listen)
-        self.listening = True
+        buffer = b''
         try:
-            while self.listening:
-               # self.showoutput=True
-               # content, addr = self.sock.recvfrom(65500)
-                #if self.showoutput:
-                #    print(content)
-                datalist = self.sock.recv(PACKET_SIZE)
-                #if self.showoutput:
-                ##    print(datalist)
-                self.i=self.i+1
-                
-                #print(datalist.decode())
-                nmeaRows=datalist.decode().split("\r\n")   
-                
-                for row in nmeaRows:
-                    if self.showoutput:
-                        print(row)
-                
-                # print (nmeaRows)
-                    
-                    gpsData = row.split(",")
-
-                   # self.showoutput=False
-                    
-                    #if self.showoutput:
-                    #    print(str(self.i))
-                    #    print(gpsData)
-                            
-                    if self.showoutput:
-                        print(gpsData[0])
-                    
-                    if len(gpsData)<7:
-                        continue        
-                    if gpsData[0]==TIME_SENTENCE:
-                        gpsTime=gpsData
-                        self.current_epoch=1
-                        if self.showoutput:
-                            print("TIME==="+self.current_epoch)
-                    #if gpsData[0]==ALT_SENTENCE:
-                    #    #$GPGGA
-                    #    gpsAlt = gpsData[9]
-                    #    gpsUnit = gpsData[10]
-                    #    self.altitude = gpsAlt+gpsUnit
-                    #    if self.showoutput:
-                    #        print("ALTITUDE==="+self.altitude)
-                    if gpsData[0]==SENTENCE or gpsData[0]==ALTERNATE_SENTENCE:
-                        if gpsData[2]=='A':
-                            if self.showoutput:
-                                print(gpsData)
-                            gpsTime = gpsData[1]
-                            #print(gpsTime)
-                            gpsLat=float(gpsData[3])
-                            gpsN=gpsData[4] 
-                            gpsLon=float(gpsData[5])
-                            gpsE=gpsData[6]
-
-                            if (gpsN==SOUTH):
-                                gpsLat = -gpsLat
-
-                            latDeg = int(gpsLat/100)
-                            latMin = gpsLat-latDeg*100
-                            lat=latDeg+latMin/60
-
-                            if (gpsE==WEST):
-                                gpsLon = -gpsLon
-
-                            lonDeg = int(gpsLon/100)
-                            lonMin = gpsLon-lonDeg*100
-                            lon=lonDeg+lonMin/60
-
-                            self.mhGrid = mh.to_maiden(lat,lon,precision=self.location_precision)
-                            self.current_lat = lat
-                            self.current_lon = lon
-                                
-                            if self.showoutput:
-                                print("Maidenhead Grid "+self.mhGrid)
-                            
-        except (KeyboardInterrupt, SystemExit):
-            self.setReadGPS(False)
-            self.join()
-            print("Done.\nClosing GPS Listener.")
-
+            self.sock = create_connection(self.listen, timeout=5)
+            self.onConnect()
+            self.sock.settimeout(1)
+            while self.readGPS:
+                try:
+                    data = self.sock.recv(PACKET_SIZE)
+                except TimeoutError:
+                    continue
+                if not data:
+                    raise ConnectionError('closed by the GPS server')
+                # a sentence can be split over two packets, keep the unfinished part
+                *lines, buffer = (buffer+data).split(b'\n')
+                for line in lines:
+                    self.processLine(line)
+        except OSError as e:
+            print('GPS connection lost:', e)
+            self.setStatus("Error, no network GPS connection. Check it, then Save in Settings.")
+            self.clearFix()
         finally:
-            self.sock.close()
+            if self.sock!=None:
+                self.sock.close()
             
 if __name__ == "__main__":
     serverip = '192.168.1.105'

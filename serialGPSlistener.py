@@ -12,6 +12,7 @@ import platform
 import sys
 import traceback
 import settings
+from nmea import FixTracker
 #from OSGridConverter import latlong2grid 
 
 platform_windows='Windows'
@@ -19,19 +20,13 @@ platform_linux='Linux'
 
 configfilename=sys.path[0]+"/gps.cfg"
 
-sentence = "$GPRMC"
-alt_sentence = "$GPGGA"
-time_sentence = "$GPZDA"
-
-
-south='S'
-west='W'
-
 readGPS=True
-class GPSListener(threading.Thread):
+class GPSListener(FixTracker, threading.Thread):
     def __init__(self, comportName, comportSpeed, precision, showoutput):
         threading.Thread.__init__(self)
         self.readGPS=False
+        self.gps=None
+        self.clearFix()
         try:
             
             self.status="GPS Running"
@@ -51,16 +46,12 @@ class GPSListener(threading.Thread):
             
             self.current_ngr = None
             self.current_epoch = None
-            self.current_lon = None
-            self.current_lat = None
             self.altitude = None
-            self.mhGrid = None
-
             self.mh_grid = None
 
             #comportspeed=self.getComPortSpeed()
             
-            self.gps = serial.Serial(self.comPort,self.comPortSpeed)
+            self.gps = serial.Serial(self.comPort,self.comPortSpeed,timeout=1)
             #self.gps = Serial(port=self.comPort, baudrate=self.comPortSpeed)
             
             
@@ -89,74 +80,28 @@ class GPSListener(threading.Thread):
     def get_ngr(self):
         return ""
         #return self.current_ngr
-    def getMaidenhead(self):
-        return self.mhGrid
     def setReadGPS(self, read):
         self.readGPS = read
     def setShowDebug(self, show):
         self.showOutput=show
         
     def run(self):
-        showoutput=self.showOutput
-        
+        buffer = b''
         try:
             while self.readGPS:
-                line = self.gps.readline()
-    
-                gpsData = line.decode().split(",")
-
-                if showoutput==1:
-                    print(gpsData)
-                
-                if gpsData[0]==time_sentence:
-                    gpsTime=gpsData
-                    self.current_epoch=1
-                    if showoutput==1:
-                        print(gpsTime)
-                if gpsData[0]==alt_sentence:
-                    #$GPGGA
-                    gpsAlt = gpsData[9]
-                    gpsUnit = gpsData[10]
-                    self.altitude = gpsAlt+gpsUnit
-                if gpsData[0]==sentence:
-                    if gpsData[2]=='A':
-                        gpsTime = gpsData[1]
-                        #print(gpsTime)
-                        gpsLat=float(gpsData[3])
-                        gpsN=gpsData[4] 
-                        gpsLon=float(gpsData[5])
-                        gpsE=gpsData[6]
-
-                        if (gpsN==south):
-                            gpsLat = -gpsLat
-
-                        latDeg = int(gpsLat/100)
-                        latMin = gpsLat-latDeg*100
-                        lat=latDeg+latMin/60
-
-                        if (gpsE==west):
-                            gpsLon = -gpsLon
-
-                        lonDeg = int(gpsLon/100)
-                        lonMin = gpsLon-lonDeg*100
-                        lon=lonDeg+lonMin/60
-
-                        self.mhGrid = mh.to_maiden(lat,lon,precision=self.location_precision)
-                        #g=latlong2grid(lat,lon)
-                        #self.current_ngr = str(g)
-                        self.current_lat = lat
-                        self.current_lon = lon
-                        
-                        #print('Location: %s, %s, %s, %s' % (lat,lon,self.mhGrid,g))
-                        #self.setReadGPS(False)
-                        #time.sleep(1)
-                    #else:
-                    #    print("GPS Active but no Fix")
-                    #    print(gpsData)
-        except (KeyboardInterrupt, SystemExit):
-            self.setReadGPS(False)
-            self.join()
-            print("Done.\nClosing GPS Listener.")
+                # readline returns what it has after the timeout, possibly half a line
+                buffer += self.gps.readline()
+                if buffer.endswith(b'\n'):
+                    self.processLine(buffer)
+                    buffer = b''
+        except (serial.SerialException, OSError, TypeError) as e:
+            # TypeError: pyserial raises this when the port vanishes during a read
+            print('GPS connection lost:', e)
+            self.setStatus("Error, GPS connection lost. Check cable, then Save in Settings.")
+            self.clearFix()
+        finally:
+            if self.gps!=None:
+                self.gps.close()
 
 #no longer support running standalone. may re-implement later
 #if __name__ == "__main__":
